@@ -101,6 +101,37 @@ jobs:
         if: failure()
         run: ${{ matrix.engine }} logs "aws-emulator-${{ matrix.port }}"
 
+  # tls-names turns on the TLS front end: a host-prefixed *.localhost name is served and trusted.
+  tls-names:
+    name: TLS front end (tls-names)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - id: emulator
+        uses: ./
+        with:
+          image: ${{ env.EMULATOR_IMAGE_REPO }}:latest
+          pull: "true"
+          tls-names: "*.localhost"
+      - name: A *.localhost name works with the emulator CA
+        env:
+          NAME: ${{ steps.emulator.outputs.container }}
+        run: |
+          set -euo pipefail
+          test "$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$NAME" | grep -c '^EMULATOR_TLS_NAMES=\*\.localhost$')" = 1
+          port="${AWS_ENDPOINT_URL##*:}"
+          curl -fsS --cacert "$AWS_CA_BUNDLE" -o /dev/null "https://000000000000.localhost:$port/__admin/health"
+          curl -fsS --cacert "$AWS_CA_BUNDLE" -o /dev/null "$AWS_ENDPOINT_URL/__admin/health"
+      - name: Emulator logs
+        if: failure()
+        env:
+          NAME: ${{ steps.emulator.outputs.container }}
+        run: docker logs "$NAME"
+
   # The action verifies the signature by itself and runs the verified digest.
   verify:
     name: Verify the image signature (built in)

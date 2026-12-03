@@ -46,6 +46,12 @@ inputs:
   certificate-oidc-issuer:
     description: Expected OIDC issuer of the image signature (cosign --certificate-oidc-issuer).
     default: https://token.actions.githubusercontent.com
+  tls-names:
+    description: >-
+      More host names for the certificate, separated by commas or spaces, for example "*.localhost".
+      Not empty turns on the TLS front end of the image (EMULATOR_TLS_NAMES). Empty (the default) runs
+      the emulator as it is.
+    default: ""
 
 outputs:
   endpoint-url:
@@ -78,4 +84,5 @@ runs:
         EMULATOR_VERIFY: ${{ inputs.verify }}
         EMULATOR_CERT_IDENTITY: ${{ inputs.certificate-identity }}
         EMULATOR_CERT_OIDC_ISSUER: ${{ inputs.certificate-oidc-issuer }}
+        EMULATOR_TLS_NAMES: ${{ inputs.tls-names }}
       run: '"$GITHUB_ACTION_PATH/start-emulator.sh" --github-env'
