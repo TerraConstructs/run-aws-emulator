@@ -121,6 +121,7 @@ Do not give it real AWS credentials or production data.
 | `verify` | `true` | Verify the cosign signature of the image and run the verified digest. Needs `cosign` on the `PATH`. |
 | `certificate-identity` | `https://github.com/TerraConstructs/aws-emulator-docker/.github/workflows/release.yml@refs/heads/main` | The expected signer identity. |
 | `certificate-oidc-issuer` | `https://token.actions.githubusercontent.com` | The expected OIDC issuer. |
+| `tls-names` | (empty) | More host names for the certificate, for example `*.localhost`. Not empty turns on the TLS front end of the image (`EMULATOR_TLS_NAMES`). |
 
 The action checks all inputs before it starts a container. If an input is not valid, the
 action stops with a clear message.

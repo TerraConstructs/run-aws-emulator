@@ -26,6 +26,8 @@
 #   EMULATOR_CERT_IDENTITY     expected signer identity (default: the release workflow of
 #                       TerraConstructs/aws-emulator-docker on refs/heads/main)
 #   EMULATOR_CERT_OIDC_ISSUER  expected OIDC issuer (default https://token.actions.githubusercontent.com)
+#   EMULATOR_TLS_NAMES  more host names for the certificate (for example "*.localhost"). Not empty
+#                       turns on the TLS front end of the image; its CA is kept in ~/.aws/emulator-ca.
 #   DO_NOT_TRACK        "1" sets the telemetry to off when EMULATOR_TELEMETRY is not set
 #
 # Besides the emulator files, the script writes two trust files to
@@ -75,7 +77,7 @@ MEMORY="${EMULATOR_MEMORY:-2g}"
 REGION="${EMULATOR_REGION:-us-east-1}"
 WAIT="${EMULATOR_WAIT:-60}"
 for setting in EMULATOR_IMAGE EMULATOR_REGION EMULATOR_NAME EMULATOR_MEMORY EMULATOR_ENGINE \
-  EMULATOR_VERIFY EMULATOR_CERT_IDENTITY EMULATOR_CERT_OIDC_ISSUER; do
+  EMULATOR_VERIFY EMULATOR_CERT_IDENTITY EMULATOR_CERT_OIDC_ISSUER EMULATOR_TLS_NAMES; do
   value="${!setting:-}"
   case "$value" in
     *"$NL"* | *"$CR"*) fail "$setting must not contain a line break." ;;
@@ -274,6 +276,13 @@ else
 fi
 
 mkdir -p "$DIR" "$EXTRA"
+# The TLS front end keeps its CA in ~/.aws/emulator-ca. The container cannot create that folder
+# itself (~/.aws is not writable in it), so the script mounts it.
+tls_args=()
+if [ -n "${EMULATOR_TLS_NAMES:-}" ]; then
+  mkdir -p "$HOME/.aws/emulator-ca"
+  tls_args=(-e "EMULATOR_TLS_NAMES=$EMULATOR_TLS_NAMES" -v "$HOME/.aws/emulator-ca:$HOME/.aws/emulator-ca")
+fi
 "$ENGINE" rm -f "$NAME" >/dev/null 2>&1 || true
 if [ "$PULL" = true ] && [ "$VERIFY" != true ]; then
   log "pulling $IMAGE"
@@ -288,7 +297,7 @@ run_emulator() {
     --label "run-aws-emulator.image=$IMAGE" \
     --label "run-aws-emulator.run-id=${GITHUB_RUN_ID:-local}" \
     -e HOME="$HOME" -e EMULATOR_TELEMETRY="$TELEMETRY" -e EMULATOR_HEALTHCHECK_PORT="$PORT" \
-    -v "$DIR:$DIR" "$RUN_IMAGE" -p "$PORT" >/dev/null 2>"$errfile"
+    -v "$DIR:$DIR" ${tls_args[@]+"${tls_args[@]}"} "$RUN_IMAGE" -p "$PORT" >/dev/null 2>"$errfile"
 }
 if ! run_emulator --memory="$MEMORY" --memory-swap="$MEMORY"; then
   err="$(cat "$errfile")"
